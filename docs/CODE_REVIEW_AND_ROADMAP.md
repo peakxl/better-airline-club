@@ -127,9 +127,10 @@ Every issue below was verified line-by-line against `patsonluk/airline`.
 - [x] Restore `isRefresh` forwarding in `updatePlanLinkInfo`, clickable rival rows (`showRivalsCanvas` + `populateNavigation`), `.viewLinkEvent` button state, `#linksCanvas .noLinkTips`, `cancelPlanLink` null guard, and `#planLinkServiceLevel` observer guard.
 - [x] Update `@downloadURL`/`@updateURL` to `stevejobschen/better-airline-club` and fix `instant_negotiations.js` `@match` pattern (`v1.0.1`).
 
-### Phase 2 — Performance & UX
-- Make `loadLinksTable` render immediately and progressively hydrate `Transit Pax` with bounded concurrency + cycle-scoped cache.
-- Persist Airplane Market filter settings & Links Table sort/filter preferences in `localStorage`.
+### Phase 2 — Performance & UX *(Completed in `v2.4.0`)*
+- [x] Make `loadLinksTable` render immediately and progressively hydrate `Transit Pax` with bounded concurrency (`TRANSIT_PAX_CONCURRENCY = 5`), in-flight deduplication, cycle-scoped caching (shared with `loadLinkSurvey`, cleared on `cycleCompleted`), zero-pax skipping, stale-load cancellation, and single final re-sort when sorted by `transitPax`.
+- [x] Replace unbounded Airplane Market circulation stats request storm with bounded-concurrency batching (`MODEL_STATS_CONCURRENCY = 6`), fix `0`-circulation falsy cache miss, and render models immediately with `…` placeholders when `min_circulation === 0`.
+- [x] Persist Links Table sort preference (`bac_links_table_sort_v1`) and Airplane Market filter/sort settings (`bac_airplane_market_prefs_v1`, preserving live `activeAirline.oilPrice` auto-fill unless user-edited) in `localStorage`, plus a compact **Reset** button.
 
 ### Phase 3 — High-Value Feature Enhancements (Enabled by Game APIs)
 - **Routes Table Filtering & Summary Footer**: Filter by hub/base, aircraft model, negative profit, low LF (`< 50%` revocation risk), or high transit share; add totals/averages footer row.
