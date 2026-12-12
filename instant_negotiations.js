@@ -9,6 +9,7 @@
 // @icon         https://www.google.com/s2/favicons?domain=airline-club.com
 // @grant        none
 // ==/UserScript==
+/* global $, animateProgressBar, removeConfetti, showConfetti, startFirework, stopFirework */
 
 (function() {
     'use strict';

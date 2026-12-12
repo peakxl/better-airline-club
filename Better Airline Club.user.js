@@ -11,6 +11,17 @@
 // @grant        GM_info
 // @grant        unsafeWindow
 // ==/UserScript==
+/* global $, jQuery, GM_info, unsafeWindow,
+   activeAirline, airports, currentCycle, loadedLinks: writable, loadedModelsById,
+   loadedModelsOwnerInfo, plotUnit: writable, plotUnitEnum, selectedLink, selectedModelId, tempPath,
+   assignAirlineColors, checkDarkTheme, commaSeparateNumber, disableButton, enableButton,
+   getAirportSpan, getCountryFlagImg, getCountryRelationshipDescription, getGradeStarsImgs,
+   hideActiveDiv, loadAirplaneModels, loadAirportImage, plotPie, populateNavigation,
+   selectAirplaneModel, setActiveDiv, sortByProperty, sortPreserveOrder, toLinkClassValueString,
+   updateLoadedLinks, updateTopOperatorsTable,
+   _getPlotUnit, linkUpdateModelInfo, loadAirplaneModelStats, loadLink, plotLinkCharts,
+   plotLinkConsumption, researchUpdateModelInfo, updateAirplaneModelTable,
+   updateCustomLinkTableHeader, updateLinksTable, updateModelInfo */
 
 var MIN_PLANES_TO_HIGHLIGHT = 500; // Changes which planes get the gold shadow/highlight on plane purchase table (not affected by filters in table header)
 
@@ -167,14 +178,28 @@ function getFlightTypeKeyFromAirports(fromAirport, toAirport, distance) {
     return 'ULTRA_LONG_HAUL_INTERCONTINENTAL';
 }
 
-function getAirlineBaseForAirport(airportId, airline = (typeof activeAirline !== 'undefined' ? activeAirline : null)) {
+function getActiveAirline() {
+    if (typeof unsafeWindow !== 'undefined' && unsafeWindow.activeAirline) {
+        return unsafeWindow.activeAirline;
+    }
+    return typeof activeAirline !== 'undefined' ? activeAirline : null;
+}
+
+function getCurrentCycle() {
+    if (typeof unsafeWindow !== 'undefined' && unsafeWindow.currentCycle !== undefined) {
+        return unsafeWindow.currentCycle;
+    }
+    return typeof currentCycle !== 'undefined' ? currentCycle : null;
+}
+
+function getAirlineBaseForAirport(airportId, airline = getActiveAirline()) {
     if (!airline || !Array.isArray(airline.baseAirports)) {
         return null;
     }
     return airline.baseAirports.find(base => base.airportId === airportId) || null;
 }
 
-function getAirlineBaseStaffModifier(fromAirportId, flightType, airline = (typeof activeAirline !== 'undefined' ? activeAirline : null)) {
+function getAirlineBaseStaffModifier(fromAirportId, flightType, airline = getActiveAirline()) {
     const fromAirportBase = getAirlineBaseForAirport(fromAirportId, airline);
     if (!fromAirportBase || !Array.isArray(fromAirportBase.specializations) || fromAirportBase.specializations.length === 0) {
         return 1.0;
@@ -202,7 +227,7 @@ function getAirlineBaseStaffModifier(fromAirportId, flightType, airline = (typeo
     return flightTypeModifiers.reduce((sum, mod) => sum + mod, 0) - (flightTypeModifiers.length - 1);
 }
 
-function calculateOfficeStaffBreakdown(fromAirportId, flightType, frequency, totalCapacity, airline = (typeof activeAirline !== 'undefined' ? activeAirline : null)) {
+function calculateOfficeStaffBreakdown(fromAirportId, flightType, frequency, totalCapacity, airline = getActiveAirline()) {
     const flightTypeKey = normalizeFlightTypeKey(flightType);
     const airlineBaseModifier = getAirlineBaseStaffModifier(fromAirportId, flightTypeKey, airline);
 
@@ -254,7 +279,7 @@ function getBaseSlotFeeForSize(airportSize) {
     }
 }
 
-function getBaseSlotFeeDiscount(airportId, airline = (typeof activeAirline !== 'undefined' ? activeAirline : null)) {
+function getBaseSlotFeeDiscount(airportId, airline = getActiveAirline()) {
     const base = getAirlineBaseForAirport(airportId, airline);
     if (!base) {
         return 1.0;
@@ -403,7 +428,7 @@ function computeCrewCost(durationMinutes, capacityOrClasses) {
     return eco + biz + first;
 }
 
-function computeAirportFeesPerFlight(model, fromAirport, toAirport, airline = (typeof activeAirline !== 'undefined' ? activeAirline : null)) {
+function computeAirportFeesPerFlight(model, fromAirport, toAirport, airline = getActiveAirline()) {
     const planeCategory = _getPlaneCategoryFor(model);
 
     if (fromAirport && toAirport) {
@@ -495,18 +520,20 @@ function getLoyalistIncomeMultiplier(airport) {
 }
 
 function getActiveAirlineTargetSq() {
-    if (typeof activeAirline === 'undefined' || !activeAirline) {
+    const airline = getActiveAirline();
+    if (!airline) {
         return 0;
     }
-    if (Number.isFinite(activeAirline.targetServiceQuality)) {
-        return activeAirline.targetServiceQuality;
+    if (Number.isFinite(airline.targetServiceQuality)) {
+        return airline.targetServiceQuality;
     }
-    return Number.isFinite(activeAirline.serviceQuality) ? activeAirline.serviceQuality : 0;
+    return Number.isFinite(airline.serviceQuality) ? airline.serviceQuality : 0;
 }
 
 function getActiveAirlineMaintenanceQuality() {
-    if (typeof activeAirline !== 'undefined' && activeAirline && Number.isFinite(activeAirline.maintenanceQuality)) {
-        return activeAirline.maintenanceQuality;
+    const airline = getActiveAirline();
+    if (airline && Number.isFinite(airline.maintenanceQuality)) {
+        return airline.maintenanceQuality;
     }
     return 100;
 }
@@ -542,10 +569,11 @@ function invalidateAirlineCaches() {
 }
 
 function getCachedMaintenanceFactorSync() {
-    if (typeof activeAirline === 'undefined' || !activeAirline) {
+    const airline = getActiveAirline();
+    if (!airline) {
         return 1.0;
     }
-    if (cachedMaintenanceFactorState.airlineId === activeAirline.id && Number.isFinite(cachedMaintenanceFactorState.factor)) {
+    if (cachedMaintenanceFactorState.airlineId === airline.id && Number.isFinite(cachedMaintenanceFactorState.factor)) {
         return cachedMaintenanceFactorState.factor;
     }
     return 1.0;
@@ -555,7 +583,7 @@ async function getMaintenanceFactor(airlineId) {
     if (!airlineId) {
         return 1.0;
     }
-    const cycleKey = typeof currentCycle !== 'undefined' ? currentCycle : null;
+    const cycleKey = getCurrentCycle();
     if (
         cachedMaintenanceFactorState.airlineId === airlineId &&
         cachedMaintenanceFactorState.cycle === cycleKey &&
@@ -819,7 +847,7 @@ var cachedFundingProjectionState = { airlineId: null, targetSq: null, cycle: nul
  */
 async function getFundingProjection(airlineId) {
     const targetSq = getActiveAirlineTargetSq();
-    const cycleKey = typeof currentCycle !== 'undefined' ? currentCycle : null;
+    const cycleKey = getCurrentCycle();
 
     if (
         cachedFundingProjectionState.airlineId === airlineId &&
@@ -2191,8 +2219,9 @@ function syncFuelPriceFromActiveAirline() {
     if (!fuelPriceInput) {
         return;
     }
-    if (typeof activeAirline !== 'undefined' && activeAirline && Number.isFinite(activeAirline.oilPrice)) {
-        fuelPriceInput.value = formatFuelPriceLabel(activeAirline.oilPrice);
+    const airline = getActiveAirline();
+    if (airline && Number.isFinite(airline.oilPrice)) {
+        fuelPriceInput.value = formatFuelPriceLabel(airline.oilPrice);
     }
 }
 
@@ -2200,8 +2229,9 @@ function getFuelPriceInputValue() {
     syncFuelPriceFromActiveAirline();
     let fuelPriceInput = document.getElementById("fuel_price");
     if (!fuelPriceInput) {
-        if (typeof activeAirline !== 'undefined' && activeAirline && Number.isFinite(activeAirline.oilPrice)) {
-            return activeAirline.oilPrice;
+        const airline = getActiveAirline();
+        if (airline && Number.isFinite(airline.oilPrice)) {
+            return airline.oilPrice;
         }
         return DEFAULT_FUEL_PRICE;
     }
@@ -2305,14 +2335,14 @@ unsafeWindow.updateAirplaneModelTable = function(sortProperty, sortOrder) {
     const selectedAircraftSizes = getSelectedAircraftSizeFilters();
     let fuelPrice = getFuelPriceInputValue();
 
+    const currentAirline = getActiveAirline();
     if (
-        typeof activeAirline !== 'undefined' &&
-        activeAirline &&
-        activeAirline.id &&
-        cachedMaintenanceFactorState.airlineId !== activeAirline.id &&
+        currentAirline &&
+        currentAirline.id &&
+        cachedMaintenanceFactorState.airlineId !== currentAirline.id &&
         !cachedMaintenanceFactorState.promise
     ) {
-        getMaintenanceFactor(activeAirline.id).then(() => {
+        getMaintenanceFactor(currentAirline.id).then(() => {
             if (Array.isArray(loadedModelsOwnerInfo) && loadedModelsOwnerInfo.length > 0) {
                 unsafeWindow.updateAirplaneModelTable();
             }
@@ -2775,14 +2805,14 @@ unsafeWindow.updatePlanLinkInfo = function(linkInfo, isRefresh){
     airportFrom = airports.find(a => a.id == linkInfo.fromAirportId)
     airportTo = airports.find(a => a.id == linkInfo.toAirportId)
 
+    const currentAirline = getActiveAirline();
     if (
-        typeof activeAirline !== 'undefined' &&
-        activeAirline &&
-        activeAirline.id &&
-        cachedMaintenanceFactorState.airlineId !== activeAirline.id &&
+        currentAirline &&
+        currentAirline.id &&
+        cachedMaintenanceFactorState.airlineId !== currentAirline.id &&
         !cachedMaintenanceFactorState.promise
     ) {
-        getMaintenanceFactor(activeAirline.id).then(() => {
+        getMaintenanceFactor(currentAirline.id).then(() => {
             if (_modelId !== -1 && activeLink) {
                 unsafeWindow.updateModelInfo(_modelId);
             }
@@ -3101,14 +3131,14 @@ function _genericUpdateModelInfo(modelId, routeInfo, containerSelector, serviceL
     }
     let $container = $(containerSelector);
 
+    const currentAirline = getActiveAirline();
     if (
-        typeof activeAirline !== 'undefined' &&
-        activeAirline &&
-        activeAirline.id &&
-        cachedMaintenanceFactorState.airlineId !== activeAirline.id &&
+        currentAirline &&
+        currentAirline.id &&
+        cachedMaintenanceFactorState.airlineId !== currentAirline.id &&
         !cachedMaintenanceFactorState.promise
     ) {
-        getMaintenanceFactor(activeAirline.id).then(() => {
+        getMaintenanceFactor(currentAirline.id).then(() => {
             _genericUpdateModelInfo(modelId, routeInfo, containerSelector, serviceLevel);
         });
     }
