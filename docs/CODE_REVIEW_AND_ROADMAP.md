@@ -112,22 +112,22 @@ Every issue below was verified line-by-line against `patsonluk/airline`.
 
 ## 4. Prioritized Enhancement Roadmap
 
-### Phase 1 — Correctness & Stability (Quick Wins)
-- Fix all verified formula bugs:
-  - `Math.max(3, size)` landing fee + HQ (50%) / Base (20%) slot fee discounts.
-  - `star = Math.floor(rawQuality / 20)` in `_genericUpdateModelInfo`.
-  - Actual maintenance cost (`capacity * 150`, `maintenanceQuality`, live `GET /airlines/:id/maintenance-factor`) and depreciation (`assignmentWeight`, `originalPrice`).
-  - True oil price scaling (`accountingFuelCost * (oilPrice / 70)`) auto-seeded from `activeAirline.oilPrice`.
-  - Match `"Carefree"` + lookup satisfaction by `title` in `loadLinkSurvey` + include low-income loyalist multiplier.
-  - Fix `computeStandardPriceJS` flight type strings (exact match with `FlightType.scala`).
-  - Fix SQ cost (`targetServiceQuality`, cache invalidation on airline/cycle change).
-  - Include `EFFICIENCY` specialization in office staff calculation everywhere.
-- Remove obsolete `updateTime` / `onMessage` overrides (or hook cleanly without replacing wall-clock logic).
-- Restore `isRefresh` forwarding in `updatePlanLinkInfo`, clickable rival rows, and `.viewLinkEvent` button state.
-- Update `@downloadURL`/`@updateURL` and fix `instant_negotiations.js` `@match` pattern (or optionally integrate instant negotiations as a configurable toggle in BAC).
+### Phase 1 — Correctness & Stability (Completed in v2.3.0)
+- [x] Fix verified formula bugs against `patsonluk/airline`:
+  - [x] `Math.max(3, size)` landing fee + HQ (50%) / Base (20%) slot fee discounts.
+  - [x] `normalizeServiceLevelStar` (`rawQuality / 20` vs `1..5` stars) in `_genericUpdateModelInfo`.
+  - [x] Accurate maintenance cost (`capacity * 150`, `maintenanceQuality`, live `GET /airlines/:id/maintenance-factor`) and depreciation (`assignmentWeight`, `originalPrice`).
+  - [x] True oil price scaling (`accountingFuelCost * (oilPrice / 70)`) without double-counting, auto-seeded from `activeAirline.oilPrice`.
+  - [x] Match `"Carefree"` + lookup satisfaction by `title` in `loadLinkSurvey` + airport low-income loyalist multiplier.
+  - [x] Fix `computeStandardPriceJS` flight type strings (exact match with `FlightType.scala`) and intermediate integer truncation (`Pricing.scala`).
+  - [x] Fix SQ cost (`targetServiceQuality`, cache keyed by airline/targetSq/cycle and invalidated on `cycleCompleted`).
+  - [x] Include `EFFICIENCY` specialization (`0.95` additive stacking) in office staff calculation everywhere, including Plan Link.
+  - [x] Consolidate duplicated cost/staff/pricing/flight-time helpers into a single shared set at top of file.
+- [x] Remove obsolete `updateTime` / `onMessage` full overrides in favor of a minimal `onMessage` cache-invalidation wrapper.
+- [x] Restore `isRefresh` forwarding in `updatePlanLinkInfo`, clickable rival rows (`showRivalsCanvas` + `populateNavigation`), `.viewLinkEvent` button state, `#linksCanvas .noLinkTips`, `cancelPlanLink` null guard, and `#planLinkServiceLevel` observer guard.
+- [x] Update `@downloadURL`/`@updateURL` to `stevejobschen/better-airline-club` and fix `instant_negotiations.js` `@match` pattern (`v1.0.1`).
 
-### Phase 2 — Performance & Refactoring
-- Consolidate duplicated cost math into one shared calculation module inside the userscript.
+### Phase 2 — Performance & UX
 - Make `loadLinksTable` render immediately and progressively hydrate `Transit Pax` with bounded concurrency + cycle-scoped cache.
 - Persist Airplane Market filter settings & Links Table sort/filter preferences in `localStorage`.
 
